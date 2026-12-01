@@ -38,12 +38,18 @@ Your songs are saved on the Teensy's SD card, not on the Brick.
 
 ## Known limitations
 
-- **Sleep breaks the connection.** If the Brick Pro goes to sleep while m8c is running, the Teensy
-  isn't recognized right away after waking and the M8 display glitches. Unsaved work can be lost.
-  - **Save often** (Project view → SAVE). Songs live on the Teensy's SD card, not the Brick's.
-  - Turn off or lengthen the Brick's auto-sleep in the stock Settings before long sessions.
-  - If it happens: quit m8c (Select + B) and **restart the Brick**, then relaunch M8C. If the
-    Teensy still isn't detected, unplug and replug it as well.
+- **Sleep: short reconnect after waking.** Sleeping with m8c open now works. When the Brick wakes,
+  the Teensy drops off USB and comes back about 4 seconds later, so m8c shows "device not detected"
+  for a moment and then reconnects by itself. The M8 keeps running on the Teensy during sleep.
+  - The audio glitches you'd otherwise get after waking are fixed automatically (see
+    [How it works](#how-it-works)).
+  - Tested with sleeps of about a minute. Still **save often** (Project view → SAVE); songs live
+    on the Teensy's SD card, not the Brick's.
+  - If something does go wrong after a wake: quit m8c (Select + B) and **restart the Brick**,
+    then relaunch M8C. If the Teensy still isn't detected, unplug and replug it as well.
+- **Brick volume buttons don't work inside m8c.** Set the volume in the Brick's menu before
+  opening M8C, and use the M8's **MIX** level in the Mixer view. (M8 **OUTPUT VOL** does nothing
+  on a headless M8: it controls the headphone jack and speakers the Teensy doesn't have.)
 
 ## How it works
 
@@ -57,11 +63,19 @@ Your songs are saved on the Teensy's SD card, not on the Brick.
   open `sysdefault:N` to list cards and never finds the M8's USB audio. `asoundrc` overrides
   `ctl.sysdefault`/`pcm.sysdefault` for the m8c process only (`launch.sh` sets `HOME` to the app
   folder and copies it to `.asoundrc`). System audio isn't touched.
+- **Sleep/wake audio fix**: after the Brick Pro wakes, the audio clock (PLL register `0x03001060`)
+  comes back as `0x89002701` instead of `0x89002401`. The internal codec then runs about 8% fast,
+  so m8c's 44.1 kHz stream from the M8 keeps running dry (glitches/"echo") until reboot, and the
+  kernel doesn't notice. While m8c is open, `launch.sh` runs a small watcher that writes the
+  correct value back through `/sys/class/sunxi_dump`, **only** when both PLL registers match the
+  exact bad values measured on a stock Brick Pro. It logs sleep/wake, USB events and any fix to
+  `Apps/M8C/sleep.txt`. Diagnosis and fix found by a fellow Brick Pro m8c user, then confirmed
+  on a second unit with this build.
 
 ## Troubleshooting
 
 `launch.sh` writes `Apps/M8C/log.txt` every run: screen size, input devices, sound cards, the M8's
-USB audio formats, ALSA devices, and m8c's own output. Put the card in a computer and read it.
+USB audio formats, ALSA devices, and m8c's own output. `sleep.txt` has sleep/wake events and the audio clock fix. Put the card in a computer and read them.
 
 - `Found M8 in /dev/ttyACM0` missing → try the other USB-C port or another data cable.
 - `Cannot find M8 recording device` → audio fix didn't apply; open an issue with your `log.txt`.
